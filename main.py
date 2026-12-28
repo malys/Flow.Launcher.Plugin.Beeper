@@ -39,7 +39,10 @@ def search(text, settings):
         params = urllib.parse.urlencode({"query": text, "scope": name, "limit": LIMIT})
         return call(settings, "GET", "/v1/chats/search?" + params).get("items") or []
     with ThreadPoolExecutor(2) as pool:
-        found = [chat for chats in pool.map(scope, ("titles", "participants")) for chat in chats]
+        titles, members = pool.map(scope, ("titles", "participants"))
+    # The participant search also matches your own name in every chat: keep chats where someone else matches
+    words = fold(text).split()
+    found = titles + [c for c in members if any(all(w in fold(n) for w in words) for n in names(c))]
     chats = {}
     for chat in found:
         if not chat.get("mergedIntoChatID"):
@@ -93,7 +96,8 @@ def selftest():
              "lastActivity": "2026-12-28T10:00:00Z",
              "participants": {"items": [{"fullName": "Sylvain Malnuit"}, {"fullName": "Éloïse"}]}}
     merged = dict(chat, id="!m", mergedIntoChatID="!a")
-    answers = {"titles": [chat], "participants": [group, chat, merged]}
+    mine = dict(group, id="!s", participants={"items": [{"fullName": "Sylvain Me", "isSelf": True}, {"fullName": "Bob"}]})
+    answers = {"titles": [chat], "participants": [group, chat, merged, mine]}
     global call
     real, call = call, lambda s, m, path, b=None: {
         "items": answers[urllib.parse.parse_qs(urllib.parse.urlparse(path).query)["scope"][0]]}
