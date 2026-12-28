@@ -1,0 +1,13 @@
+body:
+  - type: passwordBox
+    attributes:
+      name: token
+      label: Beeper Desktop API token
+      description: Beeper > Settings > Developers > create a token (read access is enough)
+      defaultValue: ""
+  - type: input
+    attributes:
+      name: url
+      label: API URL
+      description: Empty uses http://localhost:23373
+      defaultValue: ""
