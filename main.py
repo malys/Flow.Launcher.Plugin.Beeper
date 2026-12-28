@@ -24,7 +24,8 @@ def fold(text):
 
 
 def call(settings, method, path, body=None):
-    base = (settings.get("url") or "").strip().rstrip("/") or DEFAULT_URL
+    url = urllib.parse.urlparse((settings.get("url") or "").strip())
+    base = f"{url.scheme}://{url.netloc}" if url.netloc else DEFAULT_URL  # a pasted /v1/... path is ignored
     data = json.dumps(body).encode("utf-8") if body is not None else None
     request = urllib.request.Request(base + path, data=data, method=method, headers={
         "Authorization": "Bearer " + (settings.get("token") or "").strip(), "Content-Type": "application/json"})
@@ -77,6 +78,8 @@ def query(text, settings):
     try:
         chats = search(text, settings)
     except urllib.error.HTTPError as exc:
+        if b'"disabled"' in exc.read():
+            return error("API disabled in Beeper", "Beeper > Settings > Developers: turn on Beeper Desktop API")
         return error(f"API answered {exc.code}", "Check the token in Flow settings > Plugins > Beeper")
     except (urllib.error.URLError, OSError) as exc:
         return error("Beeper Desktop API unreachable", f"Start Beeper and enable its API ({exc})")
