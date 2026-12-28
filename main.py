@@ -26,12 +26,17 @@ def fold(text):
     return "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c))
 
 
+def token(settings):
+    """Token from the plugin settings, else the BEEPER_API_TOKEN environment variable (survives Flow resets)."""
+    return (settings.get("token") or "").strip() or os.environ.get("BEEPER_API_TOKEN", "").strip()
+
+
 def call(settings, method, path, body=None):
     url = urllib.parse.urlparse((settings.get("url") or "").strip())
     base = f"{url.scheme}://{url.netloc}" if url.netloc else DEFAULT_URL  # a pasted /v1/... path is ignored
     data = json.dumps(body).encode("utf-8") if body is not None else None
     request = urllib.request.Request(base + path, data=data, method=method, headers={
-        "Authorization": "Bearer " + (settings.get("token") or "").strip(), "Content-Type": "application/json"})
+        "Authorization": "Bearer " + token(settings), "Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=3) as answer:
         return json.loads(answer.read() or b"null")
 
@@ -116,7 +121,10 @@ def selftest():
     assert found[1]["SubTitle"] == "Chat · WhatsApp · 2 unread", found[1]
     assert found[0]["SubTitle"] == "Group · Signal · Sylvain Malnuit, Éloïse", found[0]
     assert found[0]["JsonRPCAction"] == {"method": "focus", "parameters": ["!g", {"token": "t", "url": None}]}
+    os.environ.pop("BEEPER_API_TOKEN", None)
     assert query("s", {"token": "t"}) == [] and "token" in query("sylva", {})[0]["Title"]
+    os.environ["BEEPER_API_TOKEN"] = "env"
+    assert token({}) == "env" and token({"token": " t "}) == "t"
     print("selftest ok")
 
 
