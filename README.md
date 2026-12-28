@@ -9,7 +9,7 @@ Open a [Beeper Desktop](https://www.beeper.com) chat from [Flow Launcher](https:
 ## Setup
 
 1. Beeper > Settings > Developers: enable the Beeper Desktop API and create a token.
-2. Flow settings > Plugins > Beeper: paste the token.
+2. Flow settings > Plugins > Beeper: paste the token, or set it in the `BEEPER_API_TOKEN` user environment variable and restart Flow.
 
 Python 3 standard library only. Self-check: `python main.py --selftest`.
 
