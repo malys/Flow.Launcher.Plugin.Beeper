@@ -84,8 +84,8 @@ def query(text, settings):
     text = text.strip()
     if len(text) < 2:
         return []
-    if not (settings.get("token") or "").strip():
-        return error("set the API token in the plugin settings",
+    if not token(settings):
+        return error("set the API token in the plugin settings or BEEPER_API_TOKEN",
                      "Beeper > Settings > Developers: create a token, then Flow settings > Plugins > Beeper")
     try:
         chats = cache.cached("Beeper", f"{settings.get('url')}|{text}", lambda: search(text, settings), ttl=60)
@@ -125,6 +125,7 @@ def selftest():
     assert query("s", {"token": "t"}) == [] and "token" in query("sylva", {})[0]["Title"]
     os.environ["BEEPER_API_TOKEN"] = "env"
     assert token({}) == "env" and token({"token": " t "}) == "t"
+    assert "token" not in query("sylva", {})[0]["Title"]  # the env token passes the settings check
     print("selftest ok")
 
 
