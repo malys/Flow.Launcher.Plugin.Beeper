@@ -12,3 +12,7 @@ Open a [Beeper Desktop](https://www.beeper.com) chat from [Flow Launcher](https:
 2. Flow settings > Plugins > Beeper: paste the token.
 
 Python 3 standard library only. Self-check: `python main.py --selftest`.
+
+## License
+
+[GPL-3.0-or-later](LICENSE).
