@@ -12,6 +12,8 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+import cache
+
 DEFAULT_URL = "http://localhost:23373"
 ICON = "icon.png"
 LIMIT = 20
@@ -80,7 +82,7 @@ def query(text, settings):
         return error("set the API token in the plugin settings",
                      "Beeper > Settings > Developers: create a token, then Flow settings > Plugins > Beeper")
     try:
-        chats = search(text, settings)
+        chats = cache.cached("Beeper", f"{settings.get('url')}|{text}", lambda: search(text, settings), ttl=60)
     except urllib.error.HTTPError as exc:
         if b'"disabled"' in exc.read():
             return error("API disabled in Beeper", "Beeper > Settings > Developers: turn on Beeper Desktop API")
@@ -91,6 +93,7 @@ def query(text, settings):
 
 
 def selftest():
+    cache.ROOT = None  # tests never touch the real cache
     chat = {"id": "!a", "title": "Sylvain Malnuit", "type": "single", "network": "WhatsApp", "unreadCount": 2,
             "participants": {"items": [{"fullName": "Sylvain Malnuit"}, {"fullName": "Me", "isSelf": True}]}}
     group = {"id": "!g", "title": "Équipe", "type": "group", "network": "Signal", "unreadCount": 0,
