@@ -5,6 +5,7 @@ Uses the Beeper Desktop API (Settings > Developers in Beeper: enable the API, cr
 Standard library only: Flow runs `main.py <JSON-RPC request>` and reads the JSON answer on stdout.
 Self-check: `python main.py --selftest`."""
 import json
+import os
 import sys
 import unicodedata
 import urllib.error
@@ -129,4 +130,12 @@ if __name__ == "__main__":
     if method == "query":
         sys.stdout.buffer.write(json.dumps({"result": query(params[0], settings)}).encode("utf-8"))
     elif method == "focus":
-        call(params[1] if len(params) > 1 else settings, "POST", "/v1/focus", {"chatID": params[0]})
+        # An exception here reaches Flow as a fatal error that closes its window (e.g. HTTP 401 while
+        # Beeper is locked after idle): bring Beeper to the front instead and say why.
+        try:
+            call(params[1] if len(params) > 1 else settings, "POST", "/v1/focus", {"chatID": params[0]})
+        except (urllib.error.URLError, OSError) as exc:
+            os.startfile("beeper://")
+            reason = f"API answered {exc.code}" if isinstance(exc, urllib.error.HTTPError) else "API unreachable"
+            sys.stdout.buffer.write(json.dumps({"method": "Flow.Launcher.ShowMsg", "parameters": [
+                "Beeper: " + reason, "Beeper opened without the chat; check the token if it persists", ""]}).encode("utf-8"))
