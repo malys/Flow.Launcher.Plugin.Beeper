@@ -55,7 +55,7 @@ def names(chat):
     return [p.get("fullName") or p.get("username") or "" for p in items if not p.get("isSelf")]
 
 
-def result(chat, text, rank):
+def result(chat, text, rank, settings):
     kind = "Group" if chat.get("type") == "group" else "Chat"
     people = ", ".join(n for n in names(chat) if n)
     unread = f"{chat['unreadCount']} unread" if chat.get("unreadCount") else ""
@@ -64,7 +64,8 @@ def result(chat, text, rank):
     score = (100 if fold(chat["title"]).startswith(fold(text)) else 50) - rank
     return {"Title": chat["title"], "SubTitle": subtitle, "IcoPath": ICON, "Score": score,
             "AutoCompleteText": KEYWORD + " " + chat["title"],
-            "JsonRPCAction": {"method": "focus", "parameters": [chat["id"]]}}
+            # Flow sends the settings with queries only, not with actions: the action carries what it needs
+            "JsonRPCAction": {"method": "focus", "parameters": [chat["id"], {k: settings.get(k) for k in ("token", "url")}]}}
 
 
 def error(title, subtitle):
@@ -86,7 +87,7 @@ def query(text, settings):
         return error(f"API answered {exc.code}", "Check the token in Flow settings > Plugins > Beeper")
     except (urllib.error.URLError, OSError) as exc:
         return error("Beeper Desktop API unreachable", f"Start Beeper and enable its API ({exc})")
-    return [result(chat, text, rank) for rank, chat in enumerate(chats)]
+    return [result(chat, text, rank, settings) for rank, chat in enumerate(chats)]
 
 
 def selftest():
@@ -110,7 +111,7 @@ def selftest():
     assert found[1]["AutoCompleteText"] == "beeper Sylvain Malnuit"
     assert found[1]["SubTitle"] == "Chat · WhatsApp · 2 unread", found[1]
     assert found[0]["SubTitle"] == "Group · Signal · Sylvain Malnuit, Éloïse", found[0]
-    assert found[0]["JsonRPCAction"] == {"method": "focus", "parameters": ["!g"]}
+    assert found[0]["JsonRPCAction"] == {"method": "focus", "parameters": ["!g", {"token": "t", "url": None}]}
     assert query("s", {"token": "t"}) == [] and "token" in query("sylva", {})[0]["Title"]
     print("selftest ok")
 
@@ -125,4 +126,4 @@ if __name__ == "__main__":
     if method == "query":
         sys.stdout.buffer.write(json.dumps({"result": query(params[0], settings)}).encode("utf-8"))
     elif method == "focus":
-        call(settings, "POST", "/v1/focus", {"chatID": params[0]})
+        call(params[1] if len(params) > 1 else settings, "POST", "/v1/focus", {"chatID": params[0]})
