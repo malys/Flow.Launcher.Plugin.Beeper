@@ -2,7 +2,7 @@
 `beeper sylva` lists the chats whose title (group or person) or a participant name matches;
 Enter opens the chat in Beeper, Tab autocompletes the chat title.
 Uses the Beeper Desktop API (Settings > Developers in Beeper: enable the API, create a token).
-Standard library only: Flow runs `main.py <JSON-RPC request>` and reads the JSON answer on stdout.
+Standard library only: Flow keeps `main.py` running and talks JSON-RPC to it (rpc.py).
 Self-check: `python main.py --selftest`."""
 import json
 import os
@@ -14,6 +14,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import cache
+import rpc
 
 DEFAULT_URL = "http://localhost:23373"
 ICON = "icon.png"
@@ -72,7 +73,7 @@ def result(chat, text, rank, settings):
     score = (100 if fold(chat["title"]).startswith(fold(text)) else 50) - rank
     return {"Title": chat["title"], "SubTitle": subtitle, "IcoPath": ICON, "Score": score,
             "AutoCompleteText": KEYWORD + " " + chat["title"],
-            # Flow sends the settings with queries only, not with actions: the action carries what it needs
+            # The action carries the settings it needs
             "JsonRPCAction": {"method": "focus", "parameters": [chat["id"], {k: settings.get(k) for k in ("token", "url")}]}}
 
 
@@ -96,6 +97,16 @@ def query(text, settings):
     except (urllib.error.URLError, OSError) as exc:
         return error("Beeper Desktop API unreachable", f"Start Beeper and enable its API ({exc})")
     return [result(chat, text, rank, settings) for rank, chat in enumerate(chats)]
+
+
+def focus(chat_id, settings):
+    """Open a chat. While Beeper is locked after idle (HTTP 401), bring it to the front and say why."""
+    try:
+        call(settings, "POST", "/v1/focus", {"chatID": chat_id})
+    except (urllib.error.URLError, OSError) as exc:
+        os.startfile("beeper://")
+        reason = f"API answered {exc.code}" if isinstance(exc, urllib.error.HTTPError) else "API unreachable"
+        rpc.flow("ShowMsg", "Beeper: " + reason, "Beeper opened without the chat; check the token if it persists", "")
 
 
 def selftest():
@@ -133,18 +144,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         selftest()
         sys.exit()
-    request = json.loads(sys.argv[1])
-    method, params = request.get("method"), request.get("parameters") or []
-    settings = request.get("settings") or {}
-    if method == "query":
-        sys.stdout.buffer.write(json.dumps({"result": query(params[0], settings)}).encode("utf-8"))
-    elif method == "focus":
-        # An exception here reaches Flow as a fatal error that closes its window (e.g. HTTP 401 while
-        # Beeper is locked after idle): bring Beeper to the front instead and say why.
-        try:
-            call(params[1] if len(params) > 1 else settings, "POST", "/v1/focus", {"chatID": params[0]})
-        except (urllib.error.URLError, OSError) as exc:
-            os.startfile("beeper://")
-            reason = f"API answered {exc.code}" if isinstance(exc, urllib.error.HTTPError) else "API unreachable"
-            sys.stdout.buffer.write(json.dumps({"method": "Flow.Launcher.ShowMsg", "parameters": [
-                "Beeper: " + reason, "Beeper opened without the chat; check the token if it persists", ""]}).encode("utf-8"))
+    rpc.serve({"query": query, "focus": focus})
